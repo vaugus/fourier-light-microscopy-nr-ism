@@ -3,7 +3,7 @@ name: 'CMake build, run unit tests with Googletest and run e2e test'
 on:
   push:
     branches:
-    - '*'
+    - 'main'
 
 jobs:
   build-and-test:
