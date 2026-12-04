@@ -2,66 +2,137 @@
 
 ## 1. Overview
 
-The application produces two types of output during image processing:
+The batch image-processing workflow produces two outputs:
 
-1. **CSV output:** A tabular representation of the information extracted from each processed image.
-2. **Numerical output:** An array of double-precision floating-point values generated during processing.
+1. **CSV descriptor dataset:** one Fourier-domain descriptor vector for each processed image.
+2. **Numerical output:** one interquartile-range (IQR) value per processed image, currently printed to the terminal.
 
 ## 2. CSV Output
 
 ### 2.1 Structure
 
-The CSV file contains a dynamically determined number of columns. The header consists of sequential integer identifiers, starting at `0` and ending at `N`.
-
-Each subsequent row represents one processed image.
+The CSV file (currently always saved as `output/descriptor/dataset.csv`) contains one row per processed image. The first row is a header consisting of sequential integer column identifiers, starting at `0` and ending at `N`.
 
 | Property | Description |
 |---|---|
-| Format | CSV (Comma-Separated Values) |
-| Header | Sequential integer identifiers (`0` to `N`) |
+| Format | CSV (comma-separated values) |
+| Header | Sequential integer column identifiers (`0` to `N`) |
 | Rows | One row per processed image |
-| Columns | Dynamically determined during processing |
-| Data type | To be investigated |
-| Delimiter | To be confirmed |
+| Columns | Descriptor length; determined by the radial-vector sampling geometry |
+| Data type | `double` |
+| Content | Radially sampled and aggregated values from the normalized logarithmic Fourier-magnitude spectrum |
 
-### 2.2 Column Description
+### 2.2 Meaning of a cell
 
-The following table documents the meaning of each column.
+Each data row is the descriptor calculated for one image. Each cell at column index `i` is the value `D[i]` produced by `SampleFunctionBase::computeSampleFunction()`.
 
-| Column ID | Description | Data Type | Unit / Range |
-|---:|---|---|---|
-| `0` | TBD | TBD | TBD |
-| `1` | TBD | TBD | TBD |
-| `2` | TBD | TBD | TBD |
-| `...` | ... | ... | ... |
-| `N` | TBD | TBD | TBD |
+The current calculation proceeds as follows:
 
-*Note: The number of columns depends on the processing configuration or parameters.*
+1. **Preprocess the image.** Convert the BGR image to grayscale, resize it using `resizeFactor` (default `0.5`), and apply CLAHE using OpenCV's default CLAHE parameters. Although `claheClipLimit` and `claheTilesGridSize` are present in the configuration, they are not currently passed to `cv::createCLAHE()`.
 
-## 3. Numerical Output
+2. **Calculate the Fourier spectrum.** Pad the resized image with zeros to a square whose side is the larger of the resized width and height. Calculate the 2D discrete Fourier transform, take the magnitude of each complex coefficient, and apply the natural logarithm `ln(1 + magnitude)`. Shift the zero-frequency component to the center and min-max normalize the spectrum to `[0, 1]`.
+
+3. **Create radial masks.** Draw one-pixel-wide lines from the spectrum center for the configured angles. With the default `angleStep = 5°` and `maxAngle = 110°`, the angles are `0°, 5°, 10°, ..., 110°` (23 masks).
+
+4. **Make the radial index vectors equal in length.** Collect the nonzero pixel positions from each mask, find the shortest vector, and truncate every other vector to that length.
+
+5. **Mask and aggregate the spectrum.** Apply every radial mask to the spectrum. The current implementation then iterates over every radial index vector and every masked spectrum, adding the sampled values at each position. Each resulting vector element is divided by the number of radial vectors.
+
+In the current implementation, the aggregation in step 5 is a cross-product of all radial index vectors with all masked spectra. It does **not** pair each index vector only with the spectrum masked by the corresponding radial mask. Therefore, the descriptor should be understood as the output of this implemented aggregation, rather than as a simple average of corresponding samples along the radial lines.
+
+### 2.3 How the header endpoint `N` is determined
+
+The CSV writer does not calculate `N` from the kurtosis analysis or directly from the configured number of radial vectors.
+
+The dimension is determined earlier in `SampleFunction::runBatchFFT()`:
+
+- `getFinalSpectrumSize(images[0])` returns `max(original image rows, original image columns) / 2`.
+- That value is passed to `generateRadialVectors(n)`, which creates square radial masks of size `n × n`.
+- The radial masks are rasterized, their nonzero pixel positions are collected, and the shortest resulting vector determines the common descriptor length.
+- `computeSampleFunction()` returns a descriptor with that common length.
+- `CSVWriter::writeFFTDescriptorDataset()` creates a header of `data[0].size()` integers using `std::iota`, starting at zero.
+
+Consequently:
+
+\[
+\text{number of CSV columns} = \text{descriptor length}
+\]
+
+\[
+N = \text{descriptor length} - 1
+\]
+
+The exact value of `N` depends on the input image dimensions and the rasterized radial-line lengths. With the default resize factor of `0.5`, the mask dimension is intended to correspond to the side length of the square-padded Fourier spectrum. The implementation uses the first image to generate masks and reuses them for the batch, so it assumes compatible image dimensions (and a resize factor consistent with the `/ 2` calculation).
+
+**Configuration note:** `numRadialVectors` is present in `config.ini` (default `22`), but it is not used by `generateRadialVectors()`. The actual number of masks is determined by the inclusive angle loop from `0` through `maxAngle` in increments of `angleStep`. With the defaults, this produces 23 masks.
+
+## 3. Numerical Output (IQR)
 
 ### 3.1 Structure
 
-The application also produces an array of double-precision floating-point values (`double`).
+After generating all descriptor vectors, the batch workflow performs a separate statistical analysis. It currently prints one IQR value for each image to standard output; these values are not written to the CSV.
 
 | Property | Description |
 |---|---|
-| Format | Array of `double` |
-| Storage | Currently printed to the terminal |
-| Array size | To be investigated |
-| Generation | During image processing |
+| Format | `std::vector<double>` |
+| Number of values | One per processed image |
+| Content | IQR of a selected suffix of that image's normalized descriptor |
+| Storage | Currently printed to the terminal; not persisted to a file |
 
-### 3.2 Value Description
+### 3.2 Calculation performed by the current implementation
 
-| Index | Description | Unit / Range |
-|---:|---|---|
-| `0` | TBD | TBD |
-| `1` | TBD | TBD |
-| `2` | TBD | TBD |
-| `...` | ... | ... |
+1. **Normalize each descriptor.** For each image descriptor `D`, calculate `p[i] = D[i] / sum(D)`. These normalized vectors are used for the statistical analysis; the original descriptor vectors written to CSV are not replaced by the normalized vectors.
 
-## 4. Additional Notes
+2. **Calculate excess kurtosis for suffixes.** For each suffix beginning at index `c`, calculate excess kurtosis for each image's normalized descriptor from `c` to the end. The implementation uses the population central moments:
 
-- The CSV output and numerical array are generated as part of the image-processing workflow.
-- The numerical output may be persisted to a file in a future implementation.
-- Further details about individual values will be added as their implementation and meaning are investigated.
+   \[
+   K = \frac{\mu_4}{\mu_2^2} - 3,
+   \qquad
+   \mu_r = \frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^r
+   \]
+
+   where `x` is the selected suffix and `n` is its length.
+3. **Select a suffix index.** For each entry in the kurtosis results, calculate the range `maximum kurtosis - minimum kurtosis`. Skip a range if its minimum or maximum is negative. Select the suffix index with the largest range that exceeds `minIqrValue` (default in the supplied `config.ini`: `1e-32`). If no range exceeds the threshold, the selected crop index remains `0`.
+
+4. **Calculate IQR per image.** Take the normalized descriptor suffix beginning at the selected crop index, sort its values, calculate `Q1` and `Q3` using the position formulas below with linear interpolation, and return `Q3 - Q1`.
+
+   \[
+   P_1 = \frac{n+3}{4}, \qquad P_3 = \frac{3n+1}{4}, \qquad IQR = Q_3-Q_1
+   \]
+
+The output is printed as `IQR for image <index>: <value>`.
+
+### 3.3 Current example
+
+The existing documentation records the following values for the ten images in the `airplane/shrinking_kernel` dataset:
+
+| Image index | IQR |
+|---:|---:|
+| 0 | 0.000259451 |
+| 1 | 0.000266746 |
+| 2 | 0.000268924 |
+| 3 | 0.000275972 |
+| 4 | 0.000283953 |
+| 5 | 0.000281394 |
+| 6 | 0.000278793 |
+| 7 | 0.000299168 |
+| 8 | 0.000298016 |
+| 9 | 0.000342705 |
+
+These are example outputs from the documented dataset, not guaranteed values for other datasets or configurations.
+
+## 4. Implementation Notes and Caveats
+
+The descriptions above document what the supplied code currently does. The following implementation details may affect the results and should be reviewed before treating the output as a finalized algorithm specification:
+
+- **Kurtosis accumulation:** In `computeKurtosisAllCropSizes()`, `tmpKurtosis` is declared outside the suffix loop and is not cleared after each suffix. Consequently, each subsequent entry in `kurtosisArray` contains the kurtosis values accumulated for earlier suffixes as well as the current suffix. `findMaximumRange()` therefore does not compare only the images' kurtosis values for the corresponding suffix.
+
+- **Radial aggregation:** `processRadialVectors()` iterates over every index vector and every masked spectrum. This is the cross-product aggregation described in Section 2.2, not a one-to-one pairing of radial vectors and their masks.
+
+- **Coordinate ordering:** While collecting mask pixels, the code scans row `i` and column `j` but stores `cv::Point(i, j)`. OpenCV's `Point` convention is `(x, y)` (column, row), and `Mat::at(Point)` interprets the point accordingly. This means the stored coordinates are transposed relative to the row/column scan.
+
+- **Batch dimensions:** The masks are generated once from `images[0]` and reused for all images. The code therefore assumes all processed images produce compatible spectrum dimensions.
+
+- **Spectrum sizing:** `getFinalSpectrumSize()` divides the original image's maximum dimension by two, while the actual resize uses the configurable `resizeFactor`. The sizing calculation is consistent with the default factor of `0.5`, but may not be consistent if that factor is changed.
+
+- **Kurtosis edge cases:** The moment-based kurtosis calculation divides by the square of the second central moment. Constant or otherwise degenerate suffixes can therefore cause division by zero or non-finite results. The IQR implementation also assumes the selected suffix has enough values for its quartile indexing.
