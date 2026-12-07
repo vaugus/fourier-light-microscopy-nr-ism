@@ -58,7 +58,11 @@ void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
     
     const unsigned crop = analysis->findMaximumRange(kurtosisArray);
     
-    analysis->computeDatasetIqr(data, crop);
+    std::vector<double> iqr = analysis->computeDatasetIqr(data, crop);
+
+    for (unsigned i = 0; i < iqr.size(); ++i) {
+        std::cout << "IQR for image " << i << ": " << iqr[i] << std::endl;
+    }
     
     writer->setFilename("output/descriptor/dataset.csv");
     writer->writeFFTDescriptorDataset(coefficients);
