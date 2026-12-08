@@ -7,6 +7,19 @@ The batch image-processing workflow produces two outputs:
 1. **CSV descriptor dataset:** one Fourier-domain descriptor vector for each processed image.
 2. **Numerical output:** one interquartile-range (IQR) value per processed image, currently printed to the terminal.
 
+### 1.1 Command-line interface
+
+```
+main <input_list_file> <output_path>
+```
+
+| Argument | Description |
+|---|---|
+| `<input_list_file>` | Text file with one image path per line, not an image path. The images are processed in file order; CSV rows and the `IQR for image <i>` lines follow that order (0-based). |
+| `<output_path>` | Currently ignored (`argv[2]` is never read). Output is always written to `output/descriptor/dataset.csv`, relative to the working directory. |
+
+`output/descriptor/` must already exist. If it does not, the program still exits with status `0` and writes no CSV.
+
 ## 2. CSV Output
 
 ### 2.1 Structure
@@ -21,6 +34,8 @@ The CSV file (currently always saved as `output/descriptor/dataset.csv`) contain
 | Columns | Descriptor length; determined by the radial-vector sampling geometry |
 | Data type | `double` |
 | Content | Radially sampled and aggregated values from the normalized logarithmic Fourier-magnitude spectrum |
+| Row identity | Row `k` (after the header) is the `k`-th line of the input list file. The CSV contains no image identifier column. |
+| Units | Dimensionless. Values derive from the min-max-normalized `ln(1 + magnitude)` spectrum. |
 
 ### 2.2 Meaning of a cell
 
@@ -64,7 +79,7 @@ $$
 
 The exact value of `N` depends on the input image dimensions and the rasterized radial-line lengths. With the default resize factor of `0.5`, the mask dimension is intended to correspond to the side length of the square-padded Fourier spectrum. The implementation uses the first image to generate masks and reuses them for the batch, so it assumes compatible image dimensions (and a resize factor consistent with the `/ 2` calculation).
 
-**Configuration note:** `numRadialVectors` is present in `config.ini` (default `22`), but it is not used by `generateRadialVectors()`. The actual number of masks is determined by the inclusive angle loop from `0` through `maxAngle` in increments of `angleStep`. With the defaults, this produces 23 masks.
+**Configuration note:** `numRadialVectors` (default `22` in `config.ini`, and printed at startup) is not used by `generateRadialVectors()`, which loops from `0` through `maxAngle` inclusive in increments of `angleStep`. With the defaults, this produces 23 masks. The value is also off by one: `setMaxAngle()` recomputes it as `(maxAngle - angleStep) / angleStep + 1`, which is 22 for the defaults. Treat it as informational only.
 
 ## 3. Numerical Output (IQR)
 
@@ -104,7 +119,7 @@ The output is printed as `IQR for image <index>: <value>`.
 
 ### 3.3 Current example
 
-The existing documentation records the following values for the ten images in the `airplane/shrinking_kernel` dataset:
+Running the end-to-end command from CI at commit `bea332b` with the default `config.ini`, on `1.png` to `10.png` of the `airplane/shrinking_kernel` dataset (built with OpenCV 4.6), prints the following values. The resulting CSV has 11 lines (a header plus 10 images) and 277 columns, so `N = 276` for this dataset. Values may vary slightly with the OpenCV version.
 
 | Image index | IQR |
 |---:|---:|
@@ -125,7 +140,7 @@ These are example outputs from the documented dataset, not guaranteed values for
 
 The descriptions above document what the supplied code currently does. The following implementation details may affect the results and should be reviewed before treating the output as a finalized algorithm specification:
 
-- **Kurtosis accumulation:** In `computeKurtosisAllCropSizes()`, `tmpKurtosis` is declared outside the suffix loop and is not cleared after each suffix. Consequently, each subsequent entry in `kurtosisArray` contains the kurtosis values accumulated for earlier suffixes as well as the current suffix. `findMaximumRange()` therefore does not compare only the images' kurtosis values for the corresponding suffix.
+- **Kurtosis accumulation:** In `computeKurtosisAllCropSizes()`, `tmpKurtosis` is declared outside the suffix loop and is not cleared after each suffix. Consequently, each subsequent entry in `kurtosisArray` contains the kurtosis values accumulated for earlier suffixes as well as the current suffix. `findMaximumRange()` therefore does not compare only the images' kurtosis values for the corresponding suffix. Because `findMaximumRange()` skips any row whose minimum or maximum is negative, a single negative kurtosis value in an early suffix also disqualifies every later suffix. Clearing `tmpKurtosis` for each suffix changes the selected crop (258 to 73 of 277 on `airplane/shrinking_kernel`) and the IQR values, so this is a behavior change that needs a decision (see Section 5), not a safe fix.
 
 - **Radial aggregation:** `processRadialVectors()` iterates over every index vector and every masked spectrum. This is the cross-product aggregation described in Section 2.2, not a one-to-one pairing of radial vectors and their masks.
 
@@ -136,3 +151,15 @@ The descriptions above document what the supplied code currently does. The follo
 - **Spectrum sizing:** `getFinalSpectrumSize()` divides the original image's maximum dimension by two, while the actual resize uses the configurable `resizeFactor`. The sizing calculation is consistent with the default factor of `0.5`, but may not be consistent if that factor is changed.
 
 - **Kurtosis edge cases:** The moment-based kurtosis calculation divides by the square of the second central moment. Constant or otherwise degenerate suffixes can therefore cause division by zero or non-finite results. The IQR implementation also assumes the selected suffix has enough values for its quartile indexing.
+
+## 5. Open questions
+
+These points are not decided by the current code and need an explicit decision before this document can be treated as a specification:
+
+1. **Public result:** Is the system output the CSV descriptor, the IQR value, or both?
+2. **IQR delivery:** Should the IQR values be written to a file (with an image identifier) instead of only printed to the terminal?
+3. **Kurtosis accumulation:** Is the accumulation of `tmpKurtosis` across suffixes intended, or a bug? Fixing it changes both the selected crop and the IQR values.
+4. **Batch dependence:** The crop is selected from batch-wide kurtosis values, so an image's IQR depends on the other images in the batch. Is this intended?
+5. **Cross-product aggregation:** Is aggregating every radial index vector with every masked spectrum (Section 2.2, step 5) intended, or should each vector be paired with its own mask?
+6. **Coordinate ordering:** Is storing `cv::Point(i, j)` for a row/column scan (transposed coordinates) intended?
+7. **Output location:** Should `<output_path>` be honored, and should the output directory be created automatically?
