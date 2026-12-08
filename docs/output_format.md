@@ -54,13 +54,13 @@ The dimension is determined earlier in `SampleFunction::runBatchFFT()`:
 
 Consequently:
 
-\[
+$$
 \text{number of CSV columns} = \text{descriptor length}
-\]
+$$
 
-\[
+$$
 N = \text{descriptor length} - 1
-\]
+$$
 
 The exact value of `N` depends on the input image dimensions and the rasterized radial-line lengths. With the default resize factor of `0.5`, the mask dimension is intended to correspond to the side length of the square-padded Fourier spectrum. The implementation uses the first image to generate masks and reuses them for the batch, so it assumes compatible image dimensions (and a resize factor consistent with the `/ 2` calculation).
 
@@ -85,20 +85,20 @@ After generating all descriptor vectors, the batch workflow performs a separate 
 
 2. **Calculate excess kurtosis for suffixes.** For each suffix beginning at index `c`, calculate excess kurtosis for each image's normalized descriptor from `c` to the end. The implementation uses the population central moments:
 
-   \[
-   K = \frac{\mu_4}{\mu_2^2} - 3,
-   \qquad
-   \mu_r = \frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^r
-   \]
+$$
+K = \frac{\mu_4}{\mu_2^2} - 3,
+\qquad
+\mu_r = \frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^r
+$$
 
-   where `x` is the selected suffix and `n` is its length.
+where `x` is the selected suffix and `n` is its length.
 3. **Select a suffix index.** For each entry in the kurtosis results, calculate the range `maximum kurtosis - minimum kurtosis`. Skip a range if its minimum or maximum is negative. Select the suffix index with the largest range that exceeds `minIqrValue` (default in the supplied `config.ini`: `1e-32`). If no range exceeds the threshold, the selected crop index remains `0`.
 
 4. **Calculate IQR per image.** Take the normalized descriptor suffix beginning at the selected crop index, sort its values, calculate `Q1` and `Q3` using the position formulas below with linear interpolation, and return `Q3 - Q1`.
 
-   \[
-   P_1 = \frac{n+3}{4}, \qquad P_3 = \frac{3n+1}{4}, \qquad IQR = Q_3-Q_1
-   \]
+$$
+P_1 = \frac{n+3}{4}, \qquad P_3 = \frac{3n+1}{4}, \qquad IQR = Q_3-Q_1
+$$
 
 The output is printed as `IQR for image <index>: <value>`.
 
