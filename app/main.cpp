@@ -1,16 +1,10 @@
 #include <iostream>
-#include <memory>
-#include <stdexcept>
 
 #include "ftiqa/image_util.hpp"
 #include "ftiqa/sample_function.hpp"
 #include "ftiqa/configuration.hpp"
+#include "ftiqa/validation.hpp"
 
-void validateStringArgument(const std::string& value, const std::string& argument_name) {
-    if (value.empty()) {
-        throw std::invalid_argument(argument_name + " must not be empty.");
-    }
-}
 
 int main(int argc, char **argv) {
     if (argc != 3)
@@ -23,8 +17,8 @@ int main(int argc, char **argv) {
     const std::string outputPath = argv[2];
     
     try {
-        validateStringArgument(datasetPath, "Dataset path");
-        validateStringArgument(outputPath, "Output path");
+        validation::validateStringArgument(datasetPath, "Dataset path");
+        validation::validateStringArgument(outputPath, "Output path");
 
         Configuration::instance().load();
 
