@@ -17,8 +17,8 @@ int main(int argc, char **argv) {
     const std::string outputPath = argv[2];
     
     try {
-        validation::validateStringArgument(datasetPath, "Dataset path");
-        validation::validateStringArgument(outputPath, "Output path");
+        validation::validateInput(datasetPath);
+        validation::validateOutput(outputPath);
 
         Configuration::instance().load();
 
