@@ -65,6 +65,7 @@ void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
     }
     
     writer->setFilename("output/descriptor/dataset.csv");
+	writer->createParentDirectory(writer->getFilename());
     writer->writeFFTDescriptorDataset(coefficients);
 
     images.clear();
