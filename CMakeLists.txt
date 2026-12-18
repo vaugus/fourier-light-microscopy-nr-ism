@@ -59,6 +59,7 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(googletest)
 
     add_executable(unit_tests
+        tests/csv_writer_test.cpp
         tests/image_util_test.cpp
         tests/validation_test.cpp
     )

@@ -39,6 +39,37 @@ void CSVWriter::writeSingleFFTCoeffCsv(std::vector<double> const &data) {
 	}
 }
 
+bool CSVWriter::createParentDirectory(const std::string& outputPath) {
+	const std::filesystem::path parentDirectory =
+		std::filesystem::path(outputPath).parent_path();
+
+	// An output filename in the current directory has no parent to create.
+	if (parentDirectory.empty()) {
+		return true;
+	}
+
+	std::error_code errorCode;
+	std::filesystem::create_directories(parentDirectory, errorCode);
+	if (errorCode) {
+		const std::string message = "Failed to create parent directory '" +
+			parentDirectory.string() + "': " + errorCode.message();
+		std::cerr << message << std::endl;
+		throw std::runtime_error(message);
+	}
+
+	// create_directories returns false when the directory already exists;
+	// make sure the existing path is actually a directory.
+	if (!std::filesystem::is_directory(parentDirectory, errorCode) || errorCode) {
+		const std::string message = "CSV parent path is not a directory: '" +
+			parentDirectory.string() + "'";
+		std::cerr << message << std::endl;
+		throw std::runtime_error(message);
+	}
+
+	return true;
+}
+
+
 /**
  * Accepts a range and appends all the elements in the range
  * to the last row, seperated by delimeter (default is comma).
