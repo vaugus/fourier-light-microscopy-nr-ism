@@ -19,6 +19,8 @@
 #include <iomanip>
 #include <filesystem>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -105,6 +107,11 @@ void CSVWriter::addDataInRow(T first, T last) {
     std::fstream file;
 
     file.open(filename, std::ios::out | (linecount ? std::ios::app : std::ios::trunc));
+    if (!file.is_open()) {
+        const std::string message = "Failed to open CSV file for writing: '" + filename + "'";
+        std::cerr << message << std::endl;
+        throw std::runtime_error(message);
+    }
 
     for (; first != last;) {
         file << std::setprecision(20) << *first;
@@ -115,9 +122,19 @@ void CSVWriter::addDataInRow(T first, T last) {
     }
 
     file << "\n";
-    linecount++;
-
+    file.flush();
+    if (!file) {
+        const std::string message = "Failed while writing CSV file: '" + filename + "'";
+        std::cerr << message << std::endl;
+        throw std::runtime_error(message);
+    }
     file.close();
+    if (file.fail()) {
+        const std::string message = "Failed while closing CSV file after writing: '" + filename + "'";
+        std::cerr << message << std::endl;
+        throw std::runtime_error(message);
+    }
+    linecount++;
 }
 
 #endif
