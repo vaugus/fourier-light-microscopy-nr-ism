@@ -69,12 +69,48 @@ bool CSVWriter::createParentDirectory(const std::string& outputPath) {
 	return true;
 }
 
+bool CSVWriter::createTemporaryCSV(const std::string& outputPath) {
+	createParentDirectory(outputPath);
+	const std::filesystem::path temporaryPath = std::filesystem::path(outputPath).string() + ".tmp";
+	std::ofstream file(temporaryPath, std::ios::out | std::ios::trunc);
+	if (!file) {
+		throw std::runtime_error("Failed to create temporary CSV file: '" + temporaryPath.string() + "'");
+	}
+	file.close();
+	if (file.fail()) {
+		throw std::runtime_error("Failed to close temporary CSV file: '" + temporaryPath.string() + "'");
+	}
+	setFilename(temporaryPath.string());
+	return true;
+}
+
+void CSVWriter::removeTemporaryDescriptor(const std::string& outputPath) {
+	const std::filesystem::path temporaryPath = std::filesystem::path(outputPath).string() + ".tmp";
+	std::error_code errorCode;
+	std::filesystem::remove(temporaryPath, errorCode);
+	if (errorCode) {
+		throw std::runtime_error("Failed to remove temporary CSV file '" + temporaryPath.string() + "': " + errorCode.message());
+	}
+}
+
+void CSVWriter::renameTemporaryDescriptor(const std::string& outputPath) {
+	const std::filesystem::path temporaryPath = std::filesystem::path(outputPath).string() + ".tmp";
+	std::error_code errorCode;
+	std::filesystem::rename(temporaryPath, outputPath, errorCode);
+	if (errorCode) {
+		throw std::runtime_error("Failed to rename temporary CSV file to '" + outputPath + "': " + errorCode.message());
+	}
+}
+
 
 /**
  * Accepts a range and appends all the elements in the range
  * to the last row, seperated by delimeter (default is comma).
  */
 void CSVWriter::writeFFTDescriptorDataset(std::vector<std::vector<double>> const &data) {
+	if (data.empty()) {
+		throw std::invalid_argument("Cannot write an empty CSV descriptor dataset.");
+	}
 	// Adding header to CSV File
 	std::vector<int> header(data[0].size());
     std::iota(header.begin(), header.end(), 0);

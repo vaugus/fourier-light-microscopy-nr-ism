@@ -28,6 +28,8 @@ class SampleFunction : public SampleFunctionBase {
 
     public:
 
+        using SampleFunctionBase::SampleFunctionBase;
+
         void runBatchFFT(std::vector<cv::Mat> &images);
         void sortEnergyDistances(std::vector<std::pair<int, double>> &arr);
 

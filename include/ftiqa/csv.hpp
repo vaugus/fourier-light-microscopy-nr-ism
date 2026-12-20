@@ -51,6 +51,12 @@ public:
 
     bool createParentDirectory(const std::string& outputPath);
 
+    bool createTemporaryCSV(const std::string& outputPath);
+
+    void removeTemporaryDescriptor(const std::string& outputPath);
+
+    void renameTemporaryDescriptor(const std::string& outputPath);
+
     /**
      * @param filename      Name of the file to be written.
      */

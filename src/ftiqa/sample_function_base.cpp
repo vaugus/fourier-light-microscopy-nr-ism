@@ -18,13 +18,20 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <filesystem>
 
 #include <opencv2/imgproc.hpp>
 #include <opencv2/photo.hpp>
 
 #include "ftiqa/fft_utils.hpp"
 
-SampleFunctionBase::SampleFunctionBase() {
+SampleFunctionBase::SampleFunctionBase(std::string datasetPath, std::string outputPath,
+                                       std::string outputFilename)
+    : datasetPath(std::move(datasetPath)), outputPath(std::move(outputPath)),
+      outputFilename(std::move(outputFilename)) {
+    if (this->outputFilename.empty() && !this->datasetPath.empty()) {
+        this->outputFilename = std::filesystem::path(this->datasetPath).stem().string() + ".csv";
+    }
     auto angleStep = Configuration::instance().getAngleStep();
     auto maxAngle = Configuration::instance().getMaxAngle();
     this->initializeConstants(angleStep, maxAngle);

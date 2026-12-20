@@ -15,6 +15,7 @@
 #define FOURIER_SHARPNESS_BASE_HPP
 
 #include <vector>
+#include <string>
 
 #include <opencv2/core.hpp>
 #include "ftiqa/configuration.hpp"
@@ -37,7 +38,8 @@ class SampleFunctionBase {
     public:
 
         /** @brief Instantiates a new SampleFunctionBase object. */
-        SampleFunctionBase();
+        SampleFunctionBase(std::string datasetPath = {}, std::string outputPath = {},
+                           std::string outputFilename = {});
 
         /** @brief Destroys a SampleFunctionBase instance. */
         ~SampleFunctionBase();
@@ -115,7 +117,15 @@ class SampleFunctionBase {
          */
         std::vector<double> computeSampleFunction(cv::Mat const &spectrum);
 
+        const std::string& getDatasetPath() const { return datasetPath; }
+        const std::string& getOutputPath() const { return outputPath; }
+        const std::string& getOutputFilename() const { return outputFilename; }
+
     private:
+
+        std::string datasetPath;
+        std::string outputPath;
+        std::string outputFilename;
 
         /** Cosines of each angle to compute the point locations. */
         inline static std::vector<double> cosines;
