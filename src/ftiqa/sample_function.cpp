@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <filesystem>
 
 #include "ftiqa/csv.hpp"
 #include "ftiqa/statistical_analysis.hpp"
@@ -28,10 +29,6 @@ void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
     SampleFunctionBase::generateRadialVectors(n);
 
     StatisticalAnalysis *analysis = new StatisticalAnalysis();
-
-    CSVWriter *writer = new CSVWriter();
-    writer->setDelimiter(",");
-    writer->setLineCount(0);
 
     cv::Mat graySpectrum;
     std::vector<std::vector<double>> coefficients;
@@ -64,9 +61,23 @@ void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
         std::cout << "IQR for image " << i << ": " << iqr[i] << std::endl;
     }
     
-    writer->setFilename("output/descriptor/dataset.csv");
-	writer->createParentDirectory(writer->getFilename());
-    writer->writeFFTDescriptorDataset(coefficients);
+    CSVWriter *writer = new CSVWriter();
+    const std::filesystem::path csvPath = std::filesystem::path(getOutputPath()) / getOutputFilename();
+
+    try {
+        writer->setDelimiter(",");
+        writer->setLineCount(0);
+        writer->createTemporaryCSV(csvPath.string());
+        writer->writeFFTDescriptorDataset(coefficients);
+        writer->renameTemporaryDescriptor(csvPath.string());
+    } catch(const std::exception& e) {
+        std::cerr << "An exception occurred during execution: " << e.what() << std::endl;
+        try {
+            writer->removeTemporaryDescriptor(csvPath.string());
+        } catch (const std::exception& cleanupError) {
+            std::cerr << "Failed to remove temporary CSV file: " << cleanupError.what() << std::endl;
+        }
+    }
 
     images.clear();
     delete writer;

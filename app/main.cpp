@@ -5,24 +5,28 @@
 #include "ftiqa/configuration.hpp"
 #include "ftiqa/validation.hpp"
 
-
 int main(int argc, char **argv) {
-    if (argc != 3)
-    {
-        std::cerr << "Usage: " << argv[0] << " <input_image_path> <output_path>" << std::endl;
+    if (argc != 3 && argc != 4) {
+        std::cerr << "Usage: " << argv[0] << " <input_file_path> <output_path> [descriptor_file_name.csv]" << std::endl;
+        std::cerr << "If descriptor_file_name.csv is omitted, the input file name is used with a .csv extension." << std::endl;
         return EXIT_FAILURE;
     }
 
     const std::string datasetPath = argv[1];
     const std::string outputPath = argv[2];
+    const std::string outputFilename = argc == 4 ? argv[3] : "";
     
     try {
         validation::validateInput(datasetPath);
         validation::validateOutput(outputPath);
+        if (!outputFilename.empty()) {
+            validation::validateStringArgument(outputFilename, "Output Filename");
+        }
 
         Configuration::instance().load();
 
-        std::unique_ptr<SampleFunction> sampleProcessor = std::make_unique<SampleFunction>();
+        std::unique_ptr<SampleFunction> sampleProcessor =
+            std::make_unique<SampleFunction>(datasetPath, outputPath, outputFilename);
         
         std::vector<cv::Mat> images = imageutil::loadDataset(datasetPath);
 
