@@ -10,21 +10,22 @@ The batch image-processing workflow produces two outputs:
 ### 1.1 Command-line interface
 
 ```
-main <input_list_file> <output_path>
+main <input_file_path> <output_path> [descriptor_file_name.csv]
 ```
 
 | Argument | Description |
 |---|---|
-| `<input_list_file>` | Text file with one image path per line, not an image path. The images are processed in file order; CSV rows and the `IQR for image <i>` lines follow that order (0-based). |
-| `<output_path>` | Currently ignored (`argv[2]` is never read). Output is always written to `output/descriptor/dataset.csv`, relative to the working directory. |
+| `<input_file_path>` | Path to the input dataset file. The images are processed in dataset order; CSV rows and the `IQR for image <i>` lines follow that order (0-based). |
+| `<output_path>` | Output directory for the descriptor CSV. Missing parent directories are created automatically. |
+| `[descriptor_file_name.csv]` | Optional name for the descriptor CSV. If omitted, the input file's basename (without its extension) is used with a `.csv` extension. For example, `images/list.txt` produces `output_path/list.csv`. |
 
-`output/descriptor/` must already exist. If it does not, the program still exits with status `0` and writes no CSV.
+The descriptor CSV is written to `<output_path>/<descriptor_file_name.csv>`. The writer first creates a temporary file at that location with a `.tmp` suffix, writes the complete dataset, then renames it to the final CSV name after a successful write. If writing fails, it attempts to remove the temporary file.
 
 ## 2. CSV Output
 
 ### 2.1 Structure
 
-The CSV file (currently always saved as `output/descriptor/dataset.csv`) contains one row per processed image. The first row is a header consisting of sequential integer column identifiers, starting at `0` and ending at `N`.
+The CSV file, saved at the path determined by the command-line arguments above, contains one row per processed image. The first row is a header consisting of sequential integer column identifiers, starting at `0` and ending at `N`.
 
 | Property | Description |
 |---|---|
@@ -34,7 +35,7 @@ The CSV file (currently always saved as `output/descriptor/dataset.csv`) contain
 | Columns | Descriptor length; determined by the radial-vector sampling geometry |
 | Data type | `double` |
 | Content | Radially sampled and aggregated values from the normalized logarithmic Fourier-magnitude spectrum |
-| Row identity | Row `k` (after the header) is the `k`-th line of the input list file. The CSV contains no image identifier column. |
+| Row identity | Row `k` (after the header) is the `k`-th image in the input dataset. The CSV contains no image identifier column. |
 | Units | Dimensionless. Values derive from the min-max-normalized `ln(1 + magnitude)` spectrum. |
 
 ### 2.2 Meaning of a cell
@@ -162,4 +163,4 @@ These points are not decided by the current code and need an explicit decision b
 4. **Batch dependence:** The crop is selected from batch-wide kurtosis values, so an image's IQR depends on the other images in the batch. Is this intended?
 5. **Cross-product aggregation:** Is aggregating every radial index vector with every masked spectrum (Section 2.2, step 5) intended, or should each vector be paired with its own mask?
 6. **Coordinate ordering:** Is storing `cv::Point(i, j)` for a row/column scan (transposed coordinates) intended?
-7. **Output location:** Should `<output_path>` be honored, and should the output directory be created automatically?
+7. **Output location:** The output directory and optional descriptor filename are supplied on the command line and determine the descriptor CSV path (Section 1.1).
