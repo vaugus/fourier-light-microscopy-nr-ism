@@ -15,11 +15,13 @@ main <input_file_path> <output_path> [descriptor_file_name.csv]
 
 | Argument | Description |
 |---|---|
-| `<input_file_path>` | Path to the input dataset file. The images are processed in dataset order; CSV rows and the `IQR for image <i>` lines follow that order (0-based). |
+| `<input_file_path>` | Path to a text file containing one image path per line. Images are processed in dataset order; CSV rows and the `IQR for image <i>` lines follow that order (0-based). The file must exist and be a regular file. |
 | `<output_path>` | Output directory for the descriptor CSV. Missing parent directories are created automatically. |
 | `[descriptor_file_name.csv]` | Optional name for the descriptor CSV. If omitted, the input file's basename (without its extension) is used with a `.csv` extension. For example, `images/list.txt` produces `output_path/list.csv`. |
 
 The descriptor CSV is written to `<output_path>/<descriptor_file_name.csv>`. The writer first creates a temporary file at that location with a `.tmp` suffix, writes the complete dataset, then renames it to the final CSV name after a successful write. If writing fails, it attempts to remove the temporary file.
+
+The command exits with status `0` on success and a nonzero status if argument validation, image processing, or CSV writing fails.
 
 ## 2. CSV Output
 
@@ -163,4 +165,3 @@ These points are not decided by the current code and need an explicit decision b
 4. **Batch dependence:** The crop is selected from batch-wide kurtosis values, so an image's IQR depends on the other images in the batch. Is this intended?
 5. **Cross-product aggregation:** Is aggregating every radial index vector with every masked spectrum (Section 2.2, step 5) intended, or should each vector be paired with its own mask?
 6. **Coordinate ordering:** Is storing `cv::Point(i, j)` for a row/column scan (transposed coordinates) intended?
-7. **Output location:** The output directory and optional descriptor filename are supplied on the command line and determine the descriptor CSV path (Section 1.1).
