@@ -1,4 +1,7 @@
 #include <iostream>
+#include <cstdlib>
+#include <filesystem>
+#include <memory>
 
 #include "ftiqa/image_util.hpp"
 #include "ftiqa/sample_function.hpp"
@@ -19,8 +22,19 @@ int main(int argc, char **argv) {
     try {
         validation::validateInput(datasetPath);
         validation::validateOutput(outputPath);
+        std::filesystem::create_directories(outputPath);
         if (!outputFilename.empty()) {
             validation::validateStringArgument(outputFilename, "Output Filename");
+            validation::validateOutputFilename(outputFilename);
+        }
+
+        const auto csvPath = std::filesystem::path(outputPath) /
+            (outputFilename.empty()
+                ? std::filesystem::path(datasetPath).stem().string() + ".csv"
+                : outputFilename);
+        std::error_code equivalentError;
+        if (std::filesystem::equivalent(datasetPath, csvPath, equivalentError)) {
+            throw std::invalid_argument("Output CSV path must not be the input dataset file.");
         }
 
         Configuration::instance().load();

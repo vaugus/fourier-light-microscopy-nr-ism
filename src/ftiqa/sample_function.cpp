@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
+#include <stdexcept>
 
 #include "ftiqa/csv.hpp"
 #include "ftiqa/statistical_analysis.hpp"
@@ -24,6 +25,9 @@ using namespace std;
  * @param params    The image to suffer the analysis.
  */
 void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
+    if (images.empty()) {
+        throw std::invalid_argument("Cannot process an empty image dataset.");
+    }
     // Generate the radial vectors for all spectra
     const unsigned n = getFinalSpectrumSize(images[0]);
     SampleFunctionBase::generateRadialVectors(n);
@@ -61,26 +65,22 @@ void SampleFunction::runBatchFFT(std::vector<cv::Mat> &images) {
         std::cout << "IQR for image " << i << ": " << iqr[i] << std::endl;
     }
     
-    CSVWriter *writer = new CSVWriter();
+    CSVWriter writer;
     const std::filesystem::path csvPath = std::filesystem::path(getOutputPath()) / getOutputFilename();
 
     try {
-        writer->setDelimiter(",");
-        writer->setLineCount(0);
-        writer->createTemporaryCSV(csvPath.string());
-        writer->writeFFTDescriptorDataset(coefficients);
-        writer->renameTemporaryDescriptor(csvPath.string());
-    } catch(const std::exception& e) {
-        std::cerr << "An exception occurred during execution: " << e.what() << std::endl;
-        try {
-            writer->removeTemporaryDescriptor(csvPath.string());
-        } catch (const std::exception& cleanupError) {
-            std::cerr << "Failed to remove temporary CSV file: " << cleanupError.what() << std::endl;
-        }
+        writer.setDelimiter(",");
+        writer.setLineCount(0);
+        writer.createTemporaryCSV(csvPath.string());
+        writer.writeFFTDescriptorDataset(coefficients);
+        writer.renameTemporaryDescriptor(csvPath.string());
+    } catch (...) {
+        std::error_code ec;
+        std::filesystem::remove(csvPath.string() + ".tmp", ec);
+        throw;
     }
 
     images.clear();
-    delete writer;
 }
 
 
