@@ -39,13 +39,13 @@ void CSVWriter::writeSingleFFTCoeffCsv(std::vector<double> const &data) {
 	}
 }
 
-bool CSVWriter::createParentDirectory(const std::string& outputPath) {
+void CSVWriter::createParentDirectory(const std::string& outputPath) {
 	const std::filesystem::path parentDirectory =
 		std::filesystem::path(outputPath).parent_path();
 
 	// An output filename in the current directory has no parent to create.
 	if (parentDirectory.empty()) {
-		return true;
+		return;
 	}
 
 	std::error_code errorCode;
@@ -66,10 +66,9 @@ bool CSVWriter::createParentDirectory(const std::string& outputPath) {
 		throw std::runtime_error(message);
 	}
 
-	return true;
 }
 
-bool CSVWriter::createTemporaryCSV(const std::string& outputPath) {
+void CSVWriter::createTemporaryCSV(const std::string& outputPath) {
 	createParentDirectory(outputPath);
 	const std::filesystem::path temporaryPath = std::filesystem::path(outputPath).string() + ".tmp";
 	std::ofstream file(temporaryPath, std::ios::out | std::ios::trunc);
@@ -81,7 +80,6 @@ bool CSVWriter::createTemporaryCSV(const std::string& outputPath) {
 		throw std::runtime_error("Failed to close temporary CSV file: '" + temporaryPath.string() + "'");
 	}
 	setFilename(temporaryPath.string());
-	return true;
 }
 
 void CSVWriter::removeTemporaryDescriptor(const std::string& outputPath) {

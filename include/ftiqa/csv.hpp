@@ -49,9 +49,9 @@ public:
      */
     void writeFFTDescriptorDataset(std::vector<std::vector<double>> const &data);
 
-    bool createParentDirectory(const std::string& outputPath);
+    void createParentDirectory(const std::string& outputPath);
 
-    bool createTemporaryCSV(const std::string& outputPath);
+    void createTemporaryCSV(const std::string& outputPath);
 
     void removeTemporaryDescriptor(const std::string& outputPath);
 

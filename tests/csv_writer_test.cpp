@@ -31,7 +31,7 @@ TEST_F(CSVWriterTest, CreatesNestedParentAndCSVFile) {
     EXPECT_FALSE(std::filesystem::exists(csvPath.parent_path()));
 
     // Act: create the parent directories, then write one dataset row.
-    EXPECT_TRUE(writer->createParentDirectory(csvPath.string()));
+    EXPECT_NO_THROW(writer->createParentDirectory(csvPath.string()));
     writer->setFilename(csvPath.string());
     writer->setLineCount(0);
     writer->writeFFTDescriptorDataset({{1.25, 2.5}});
@@ -49,7 +49,29 @@ TEST_F(CSVWriterTest, ExistingParentDirectoryIsSuccess) {
 
     // Act: ask the helper to prepare a CSV path under that directory.
     // Assert: the helper reports success.
-    EXPECT_TRUE(writer->createParentDirectory((parent / "data.csv").string()));
+    EXPECT_NO_THROW(writer->createParentDirectory((parent / "data.csv").string()));
+}
+
+TEST_F(CSVWriterTest, CreatesWritesAndRenamesTemporaryCSV) {
+    const auto csvPath = testRoot / "atomic.csv";
+    writer->setDelimiter(",");
+    writer->setLineCount(0);
+
+    EXPECT_NO_THROW(writer->createTemporaryCSV(csvPath.string()));
+    EXPECT_TRUE(std::filesystem::is_regular_file(csvPath.string() + ".tmp"));
+    writer->writeFFTDescriptorDataset({{1.0, 2.0}});
+    EXPECT_NO_THROW(writer->renameTemporaryDescriptor(csvPath.string()));
+
+    EXPECT_TRUE(std::filesystem::is_regular_file(csvPath));
+    EXPECT_FALSE(std::filesystem::exists(csvPath.string() + ".tmp"));
+}
+
+TEST_F(CSVWriterTest, RemovesTemporaryCSV) {
+    const auto csvPath = testRoot / "cleanup.csv";
+    writer->createTemporaryCSV(csvPath.string());
+
+    EXPECT_NO_THROW(writer->removeTemporaryDescriptor(csvPath.string()));
+    EXPECT_FALSE(std::filesystem::exists(csvPath.string() + ".tmp"));
 }
 
 TEST_F(CSVWriterTest, ParentPathThatIsAFileReportsClearError) {

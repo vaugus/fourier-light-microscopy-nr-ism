@@ -16,12 +16,9 @@ namespace validation {
     }
 
     inline void validateInputPath(const std::string& inputPath) {
-        // Check if the input path is a directory or a file
         std::filesystem::path path(inputPath);
-        if (std::filesystem::exists(path)) {
-            if (!std::filesystem::is_regular_file(path) || std::filesystem::is_directory(path)) {
-                throw std::invalid_argument("Output path must be a valid file.");
-            }
+        if (!std::filesystem::exists(path) || !std::filesystem::is_regular_file(path)) {
+            throw std::invalid_argument("Input path must be an existing regular file.");
         }
     }
 
@@ -30,7 +27,7 @@ namespace validation {
         std::filesystem::path path(outputPath);
         if (std::filesystem::exists(path)) {
             if (std::filesystem::is_regular_file(path)) {
-                throw std::invalid_argument("Output path must be a valid directory, not a file.");
+                throw std::invalid_argument("Output path must be a directory, not a file.");
             }
 
             if (!std::filesystem::is_directory(path)) {
@@ -47,6 +44,13 @@ namespace validation {
     inline void validateOutput(const std::string& value) {
         validateStringArgument(value, "Output Path");
         validateOutputPath(value);
+    }
+
+    inline void validateOutputFilename(const std::string& filename) {
+        const std::filesystem::path path(filename);
+        if (path.filename() != path || filename == "." || filename == "..") {
+            throw std::invalid_argument("Output filename must be a filename without directory components.");
+        }
     }
 }
 
