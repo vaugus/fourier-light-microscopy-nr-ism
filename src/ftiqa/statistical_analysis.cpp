@@ -53,7 +53,7 @@ void StatisticalAnalysis::computeKurtosisAllCropSizes(std::vector<std::vector<do
         }
 
         kurtosisArray.emplace_back(tmpKurtosis);
-        tmpProbability.clear();
+        tmpKurtosis.clear();
     }
 }
 
