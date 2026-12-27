@@ -61,6 +61,7 @@ if(BUILD_TESTING)
     add_executable(unit_tests
         tests/csv_writer_test.cpp
         tests/image_util_test.cpp
+        tests/statistical_analysis_test.cpp
         tests/validation_test.cpp
     )
 
