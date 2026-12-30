@@ -43,17 +43,16 @@ void StatisticalAnalysis::computeKurtosisAllCropSizes(std::vector<std::vector<do
     const unsigned cropSizes = probabilities[0].size();
 
     std::vector<double> tmpProbability;
-    std::vector<double> tmpKurtosis;
     std::vector<unsigned>::iterator crop;
 
     for (unsigned crop = 0; crop < cropSizes; crop++) {
+        std::vector<double> tmpKurtosis;
         for (auto prob: probabilities) {
             tmpProbability = std::vector<double>(prob.begin() + crop, prob.end());
             tmpKurtosis.emplace_back(kurtosis(tmpProbability));
         }
 
         kurtosisArray.emplace_back(tmpKurtosis);
-        tmpKurtosis.clear();
     }
 }
 

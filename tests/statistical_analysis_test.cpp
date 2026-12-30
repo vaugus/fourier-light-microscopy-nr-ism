@@ -14,4 +14,3 @@ TEST(StatisticalAnalysisTest, EachKurtosisRowHasOneValuePerDescriptor) {
         EXPECT_EQ(row.size(), dataset.size());
     }
 }
- 
