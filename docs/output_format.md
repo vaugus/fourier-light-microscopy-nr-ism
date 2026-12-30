@@ -122,20 +122,20 @@ The output is printed as `IQR for image <index>: <value>`.
 
 ### 3.3 Current example
 
-Running the end-to-end command from CI at commit `bea332b` with the default `config.ini`, on `1.png` to `10.png` of the `airplane/shrinking_kernel` dataset (built with OpenCV 4.6), prints the following values. The resulting CSV has 11 lines (a header plus 10 images) and 277 columns, so `N = 276` for this dataset. Values may vary slightly with the OpenCV version.
+Running the end-to-end command with the default `config.ini`, on `1.png` to `10.png` of the `airplane/shrinking_kernel` dataset (built with OpenCV 4.6), prints the following values after the kurtosis accumulation fix. The resulting CSV has 11 lines (a header plus 10 images) and 277 columns, so `N = 276` for this dataset. Values may vary slightly with the OpenCV version.
 
 | Image index | IQR |
 |---:|---:|
-| 0 | 0.000259451 |
-| 1 | 0.000266746 |
-| 2 | 0.000268924 |
-| 3 | 0.000275972 |
-| 4 | 0.000283953 |
-| 5 | 0.000281394 |
-| 6 | 0.000278793 |
-| 7 | 0.000299168 |
-| 8 | 0.000298016 |
-| 9 | 0.000342705 |
+| 0 | 0.000300829 |
+| 1 | 0.000287003 |
+| 2 | 0.000307544 |
+| 3 | 0.000321292 |
+| 4 | 0.000365278 |
+| 5 | 0.000385244 |
+| 6 | 0.000343229 |
+| 7 | 0.000334755 |
+| 8 | 0.000302585 |
+| 9 | 0.000287855 |
 
 These are example outputs from the documented dataset, not guaranteed values for other datasets or configurations.
 
@@ -143,7 +143,7 @@ These are example outputs from the documented dataset, not guaranteed values for
 
 The descriptions above document what the supplied code currently does. The following implementation details may affect the results and should be reviewed before treating the output as a finalized algorithm specification:
 
-- **Kurtosis accumulation:** In `computeKurtosisAllCropSizes()`, `tmpKurtosis` is declared outside the suffix loop and is not cleared after each suffix. Consequently, each subsequent entry in `kurtosisArray` contains the kurtosis values accumulated for earlier suffixes as well as the current suffix. `findMaximumRange()` therefore does not compare only the images' kurtosis values for the corresponding suffix. Because `findMaximumRange()` skips any row whose minimum or maximum is negative, a single negative kurtosis value in an early suffix also disqualifies every later suffix. Clearing `tmpKurtosis` for each suffix changes the selected crop (258 to 73 of 277 on `airplane/shrinking_kernel`) and the IQR values, so this is a behavior change that needs a decision (see Section 5), not a safe fix.
+- **Kurtosis calculation:** `computeKurtosisAllCropSizes()` computes one kurtosis value per image descriptor suffix. The kurtosis vector is recreated for each suffix, so `findMaximumRange()` compares only the images' kurtosis values for that suffix. This fixes the previous accumulation bug. On `airplane/shrinking_kernel`, the selected crop changes from 258 to 73 of 277, and the IQR values change as shown in Section 3.3. The change is intentional: each suffix's range must be calculated from that suffix's per-image kurtosis values, without values carried over from earlier suffixes. The CSV descriptor output is unchanged.
 
 - **Radial aggregation:** `processRadialVectors()` iterates over every index vector and every masked spectrum. This is the cross-product aggregation described in Section 2.2, not a one-to-one pairing of radial vectors and their masks.
 
@@ -161,7 +161,6 @@ These points are not decided by the current code and need an explicit decision b
 
 1. **Public result:** Is the system output the CSV descriptor, the IQR value, or both?
 2. **IQR delivery:** Should the IQR values be written to a file (with an image identifier) instead of only printed to the terminal?
-3. **Kurtosis accumulation:** Is the accumulation of `tmpKurtosis` across suffixes intended, or a bug? Fixing it changes both the selected crop and the IQR values.
 4. **Batch dependence:** The crop is selected from batch-wide kurtosis values, so an image's IQR depends on the other images in the batch. Is this intended?
 5. **Cross-product aggregation:** Is aggregating every radial index vector with every masked spectrum (Section 2.2, step 5) intended, or should each vector be paired with its own mask?
 6. **Coordinate ordering:** Is storing `cv::Point(i, j)` for a row/column scan (transposed coordinates) intended?
