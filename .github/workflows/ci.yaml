@@ -52,7 +52,7 @@ jobs:
         done
 
     - name: Run end-to-end Tests
-      run: ./build/main ./build/end_to_end_test.txt output end_to_end_test.csv
+      run: ./build/main ./build/end_to_end_test.txt output end_to_end_test.csv | tee /tmp/end_to_end_test.log
 
     - name: Validate csv shape
       shell: bash
@@ -85,3 +85,7 @@ jobs:
         fi
 
         echo "CSV shape validation successful!"
+
+    - name: Validate IQR against golden values
+      shell: bash
+      run: python3 ./scripts/validate_iqr.py /tmp/end_to_end_test.log

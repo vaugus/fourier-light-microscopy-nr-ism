@@ -10,11 +10,9 @@
 #include <iostream>
 #include <unordered_map>
 
-class Configuration
-{
+class Configuration {
 public:
-    static Configuration &instance()
-    {
+    static Configuration &instance() {
         static Configuration config;
         return config;
     }
@@ -22,15 +20,13 @@ public:
     void load(const std::string &filename) {
         std::ifstream file(filename);
 
-        if (!file)
-        {
+        if (!file) {
             throw std::runtime_error("Cannot open file: " + filename);
         }
 
         std::string line;
 
-        while (std::getline(file, line))
-        {
+        while (std::getline(file, line)) {
             auto equalsDelimiter = line.find('=');
 
             std::string key = line.substr(0, equalsDelimiter);
@@ -38,17 +34,11 @@ public:
 
             config[key] = std::stod(value);
         }
-
-
-        std::cout << "Runtime configuration values:" << std::endl;
-        show();
     }
 
-    void load()
-    {
+    void load() {
         load("config.ini"); // Default configuration file
     }
-
 
     double getAngleStep() { return config["angleStep"]; }
 
@@ -66,7 +56,7 @@ public:
 
     int getTotalAngles() {
         // Including from -2 * maxAngle to +2 * maxAngle gives 2*2 * maxAngle/angleStep + 1
-        
+
         // in this case, it means that the values were not initialized - return zero
         if (getMaxAngle() == 0.0 || getAngleStep() == 0.0) {
             return 0;
@@ -77,8 +67,7 @@ public:
 
     void setAngleStep(double step) { config["angleStep"] = step; }
 
-    void setMaxAngle(double angle)
-    {
+    void setMaxAngle(double angle) {
         config["maxAngle"] = angle;
         // Update numRadialVectors accordingly
         config["numRadialVectors"] = (config["maxAngle"] - static_cast<int>(config["angleStep"])) / static_cast<int>(config["angleStep"]) + 1;
@@ -110,8 +99,7 @@ public:
      * @brief numRadialVectors: Number of radial vectors (computed from angle step and max angle)
      * Default: 22 (computed as (110 - 5) / 5 + 1 = 21, but typically 22 vectors)
      */
-    void setDefaultValues()
-    {
+    void setDefaultValues() {
         config["angleStep"] = 5.0f;
         config["maxAngle"] = 110;
         config["resizeFactor"] = 0.5f;
@@ -121,8 +109,7 @@ public:
         config["numRadialVectors"] = 22;
     }
 
-    void show()
-    {
+    void show() {
         std::cout << "angleStep = " << getAngleStep() << std::endl;
         std::cout << "maxAngle = " << getMaxAngle() << std::endl;
         std::cout << "resizeFactor = " << getResizeFactor() << std::endl;
@@ -131,6 +118,7 @@ public:
         std::cout << "minIqrValue = " << getMinIqrValue() << std::endl;
         std::cout << "numRadialVectors = " << getNumRadialVectors() << std::endl;
     }
+
 private:
     Configuration() = default;
     ~Configuration() = default;
